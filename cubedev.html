@@ -1,0 +1,1107 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>MoYu WCU_MY3 // Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root {
+  --bg:#07090d; --panel:#0d1117; --border:#1a2030; --border2:#242d3e;
+  --green:#00ff88; --yellow:#ffcc00; --red:#ff4444; --blue:#00aaff;
+  --text:#c8d0e0; --muted:#4a5570; --dim:#2a3348;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Share Tech Mono',monospace;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+.app{display:grid;grid-template-columns:1fr 320px;grid-template-rows:auto 1fr auto;min-height:100vh;}
+.header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--border);background:var(--panel);flex-wrap:wrap;}
+.main-col{padding:14px;display:flex;flex-direction:column;gap:12px;overflow:hidden;}
+.side-col{border-left:1px solid var(--border);background:var(--panel);padding:12px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;}
+.footer{grid-column:1/-1;border-top:1px solid var(--border);background:var(--panel);padding:6px 18px;display:flex;gap:12px;align-items:center;font-size:10px;color:var(--muted);}
+.logo{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:.15em;color:var(--green);}
+.logo span{color:var(--muted);}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);transition:all .3s;flex-shrink:0;}
+.dot.on{background:var(--green);box-shadow:0 0 10px var(--green);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.hdr-btn{font-family:'Share Tech Mono';font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border:1px solid var(--border2);border-radius:2px;background:transparent;color:var(--text);cursor:pointer;transition:all .15s;}
+.hdr-btn:hover:not(:disabled){border-color:var(--green);color:var(--green);}
+.hdr-btn.active{border-color:var(--red);color:var(--red);}
+.hdr-btn:disabled{opacity:.3;cursor:not-allowed;}
+.mac-input{font-family:'Share Tech Mono';font-size:11px;padding:5px 8px;border:1px solid var(--border2);border-radius:2px;background:var(--bg);color:var(--text);outline:none;width:160px;}
+.mac-input:focus{border-color:var(--green);}
+.status-badge{font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:2px 7px;border-radius:2px;background:var(--bg);border:1px solid var(--border);color:var(--muted);}
+.status-badge.ok{border-color:var(--green);color:var(--green);}
+.status-badge.warn{border-color:var(--yellow);color:var(--yellow);}
+.timer-panel{background:var(--panel);border:1px solid var(--border);border-radius:3px;padding:20px;text-align:center;flex-shrink:0;}
+.timer-display{font-family:'Bebas Neue',sans-serif;font-size:88px;letter-spacing:.06em;line-height:1;color:var(--green);transition:color .2s;user-select:none;}
+.timer-display.inspection{color:var(--red);animation:blink-red 1s step-end infinite;}
+.timer-display.inspection.urgent{color:#ff4400;animation:blink-red .4s step-end infinite;}
+.timer-display.solved{color:var(--blue);}
+@keyframes blink-red{0%,100%{opacity:1}50%{opacity:.5}}
+.timer-state{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:4px;}
+.timer-controls{display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap;}
+.panel-title{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.cube-panel{background:var(--panel);border:1px solid var(--border);border-radius:3px;padding:12px;flex:1;min-height:0;display:flex;flex-direction:column;}
+#threeCanvas{width:100%;height:100%;min-height:280px;display:block;border-radius:2px;cursor:grab;}
+#threeCanvas:active{cursor:grabbing;}
+.move-log{background:var(--bg);border:1px solid var(--border);border-radius:2px;padding:6px;height:72px;overflow-y:auto;font-size:11px;line-height:1.8;}
+.move-chip{display:inline-block;margin:1px 2px;padding:1px 5px;border-radius:2px;background:var(--dim);border:1px solid var(--border2);font-size:10px;}
+.move-chip.prime{border-color:var(--red);color:var(--red);}
+.move-chip.normal{border-color:var(--green);color:var(--green);}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.stat-box{background:var(--bg);border:1px solid var(--border);border-radius:2px;padding:8px 10px;}
+.stat-label{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:2px;}
+.stat-value{font-family:'Bebas Neue',sans-serif;font-size:26px;color:var(--text);letter-spacing:.05em;}
+.stat-value.good{color:var(--green);}
+.scramble-box{background:var(--bg);border:1px solid var(--border);border-radius:2px;padding:8px 10px;font-size:12px;letter-spacing:.04em;color:var(--yellow);line-height:1.9;word-break:break-word;}
+.scr-move{display:inline-block;padding:1px 3px;border-radius:2px;transition:all .15s;color:var(--yellow);}
+.scr-move.scr-done{color:var(--muted);text-decoration:line-through;}
+.scr-move.scr-next{color:var(--green);font-weight:bold;background:rgba(0,255,136,.1);border:1px solid rgba(0,255,136,.3);animation:pulse .8s ease-in-out infinite;}
+.history-list{list-style:none;display:flex;flex-direction:column;gap:3px;max-height:200px;overflow-y:auto;}
+.history-list li{display:flex;justify-content:space-between;align-items:center;font-size:11px;padding:4px 8px;background:var(--bg);border:1px solid var(--border);border-radius:2px;cursor:pointer;transition:border-color .15s;}
+.history-list li:hover{border-color:var(--blue);}
+.history-time{font-family:'Bebas Neue',sans-serif;font-size:17px;letter-spacing:.05em;}
+.history-moves{color:var(--muted);font-size:10px;}
+.history-pb{color:var(--green);font-size:9px;letter-spacing:.1em;text-transform:uppercase;}
+.history-actions{display:flex;gap:2px;flex-shrink:0;margin-left:4px;}
+.history-actions button{font-family:'Share Tech Mono';font-size:8px;padding:1px 4px;border:1px solid var(--border2);border-radius:2px;background:transparent;color:var(--muted);cursor:pointer;transition:all .12s;}
+.history-actions button:hover{border-color:var(--red);color:var(--red);}
+.history-actions button.active-penalty{border-color:var(--red);color:var(--red);}
+.debug-box{background:var(--bg);border:1px solid var(--border);border-radius:2px;padding:6px;font-size:9px;color:var(--muted);line-height:1.7;max-height:80px;overflow-y:auto;}
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:1000;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .3s;pointer-events:none;}
+.modal-overlay.open{opacity:1;pointer-events:all;}
+.modal{background:var(--panel);border:1px solid var(--border2);border-radius:4px;width:min(900px,96vw);max-height:92vh;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:0;}
+.modal-left{padding:28px;border-right:1px solid var(--border);}
+.modal-right{padding:28px;}
+.modal-title{font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:.1em;color:var(--green);margin-bottom:2px;}
+.modal-time{font-family:'Bebas Neue',sans-serif;font-size:72px;letter-spacing:.06em;color:var(--blue);line-height:1;}
+.modal-sub{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-top:4px;}
+.phase-rows{display:flex;flex-direction:column;gap:6px;margin-top:16px;}
+.phase-row{display:grid;grid-template-columns:80px 1fr 90px;align-items:center;gap:10px;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:2px;}
+.phase-label{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+.phase-bar-wrap{height:6px;background:var(--border);border-radius:3px;overflow:hidden;}
+.phase-bar{height:100%;border-radius:3px;transition:width 1s .3s;}
+.phase-time-col{text-align:right;}
+.phase-time{font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:.04em;display:block;}
+.phase-tps{font-size:9px;color:var(--muted);display:block;}
+.phase-row.cross .phase-bar{background:#ffcc00;}
+.phase-row.cross .phase-time{color:#ffcc00;}
+.phase-row.f2l .phase-bar{background:#00aaff;}
+.phase-row.f2l .phase-time{color:#00aaff;}
+.phase-row.oll .phase-bar{background:#ff7700;}
+.phase-row.oll .phase-time{color:#ff7700;}
+.phase-row.pll .phase-bar{background:#ff44aa;}
+.phase-row.pll .phase-time{color:#ff44aa;}
+.detail-section{margin-top:20px;}
+.detail-title{font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;border-bottom:1px solid var(--border);padding-bottom:4px;}
+.detail-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;}
+.detail-item{padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:2px;}
+.detail-item .di-label{font-size:9px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;}
+.detail-item .di-val{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:.04em;}
+.di-recog{color:#888;}
+.di-exec{color:var(--text);}
+.replay-canvas-wrap{width:100%;height:200px;background:var(--bg);border:1px solid var(--border);border-radius:2px;overflow:hidden;}
+#replayCanvas{width:100%;height:100%;}
+.replay-controls{display:flex;gap:6px;align-items:center;margin-top:8px;}
+.replay-step{font-size:10px;color:var(--muted);flex:1;text-align:center;letter-spacing:.08em;}
+.replay-move-log{display:flex;flex-wrap:wrap;gap:2px;margin-top:8px;max-height:80px;overflow-y:auto;}
+.rml-chip{padding:1px 5px;border-radius:2px;font-size:10px;border:1px solid var(--border2);background:var(--dim);cursor:pointer;transition:all .12s;}
+.rml-chip:hover{border-color:var(--blue);}
+.rml-chip.active{border-color:var(--green);background:rgba(0,255,136,.12);color:var(--green);}
+.rml-chip.phase-cross{border-color:#ffcc0055;}
+.rml-chip.phase-f2l{border-color:#00aaff55;}
+.rml-chip.phase-oll{border-color:#ff770055;}
+.rml-chip.phase-pll{border-color:#ff44aa55;}
+.modal-close{float:right;font-family:'Share Tech Mono';font-size:11px;padding:4px 10px;border:1px solid var(--border2);background:transparent;color:var(--muted);cursor:pointer;border-radius:2px;}
+.modal-close:hover{border-color:var(--red);color:var(--red);}
+@media(max-width:700px){
+  .modal{grid-template-columns:1fr;}
+  .modal-left{border-right:none;border-bottom:1px solid var(--border);}
+  .app{grid-template-columns:1fr;}
+  .side-col{border-left:none;border-top:1px solid var(--border);}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="logo">MoYu <span>//</span> WCU_MY3</div>
+    <div class="dot" id="dot"></div>
+    <input class="mac-input" id="mac" value="CF:30:16:01:DC:5A" placeholder="MAC address"/>
+    <button class="hdr-btn" id="btnConnect">&#x2B21; Connect</button>
+    <button class="hdr-btn active" id="btnDisconnect" disabled>&#x2715; Disconnect</button>
+    <span class="status-badge" id="statusBadge">OFFLINE</span>
+    <span class="status-badge" id="moveBadge">MOVES: 0</span>
+    <span class="status-badge" id="battBadge">BATT: &ndash;</span>
+  </header>
+
+  <main class="main-col">
+    <div class="timer-panel">
+      <div class="timer-display" id="timerDisplay">0:00.00</div>
+      <div class="timer-state" id="timerState">idle &mdash; generate a scramble or press space</div>
+      <div class="timer-controls">
+        <button class="hdr-btn" id="btnStartStop">&#x25B6; Start</button>
+        <button class="hdr-btn" id="btnReset">&#x21BA; Reset</button>
+        <button class="hdr-btn" id="btnSyncCube">&#x27F3; Sync Solved</button>
+        <button class="hdr-btn" id="btnScramble">&#x2684; Scramble</button>
+      </div>
+    </div>
+
+    <div class="cube-panel">
+      <div class="panel-title" style="display:flex;justify-content:space-between;">
+        <span>Live Cube State &mdash; drag to rotate</span>
+        <span id="cfopPhaseLabel" style="color:var(--yellow);font-size:10px;letter-spacing:.1em;"></span>
+      </div>
+      <canvas id="threeCanvas"></canvas>
+    </div>
+
+    <div class="cube-panel" style="flex:none;padding:10px 12px;">
+      <div class="panel-title">Move History</div>
+      <div class="move-log" id="moveLog"></div>
+    </div>
+  </main>
+
+  <aside class="side-col">
+    <div>
+      <div class="panel-title">Session Stats</div>
+      <div class="stat-grid">
+        <div class="stat-box"><div class="stat-label">Last</div><div class="stat-value" id="statLast">&ndash;</div></div>
+        <div class="stat-box"><div class="stat-label">Best</div><div class="stat-value good" id="statBest">&ndash;</div></div>
+        <div class="stat-box"><div class="stat-label">ao5</div><div class="stat-value" id="statAo5">&ndash;</div></div>
+        <div class="stat-box"><div class="stat-label">ao12</div><div class="stat-value" id="statAo12">&ndash;</div></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel-title">Scramble</div>
+      <div class="scramble-box" id="scrambleBox">Press &ldquo;Scramble&rdquo; to generate</div>
+    </div>
+
+    <div>
+      <div class="panel-title">Solve History <span style="color:var(--muted);font-size:9px;">(click to review)</span></div>
+      <ul class="history-list" id="historyList">
+        <li style="justify-content:center;color:var(--muted);font-size:10px;">No solves yet</li>
+      </ul>
+    </div>
+
+    <div>
+      <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;">
+        <span>State Decoder</span>
+        <button class="hdr-btn" id="btnMarkSolved" style="font-size:10px;padding:3px 8px;">&#x1F4CC; Mark Solved</button>
+      </div>
+      <div class="debug-box" id="debugBox">Awaiting connection...</div>
+    </div>
+
+    <div>
+      <div class="panel-title" style="display:flex;justify-content:space-between;">
+        <span>State Log</span>
+        <button class="hdr-btn" id="btnClearLog" style="font-size:10px;padding:3px 8px;">&#x2715;</button>
+      </div>
+      <div id="stateLogPanel" style="background:var(--bg);border:1px solid var(--border);border-radius:2px;padding:6px;font-size:9px;font-family:'Share Tech Mono',monospace;height:160px;overflow-y:auto;line-height:1.7;"></div>
+    </div>
+  </aside>
+
+  <footer class="footer">
+    <span>SVC: 0783b03e&hellip;cb0</span><span>&bull;</span>
+    <span id="pktCount">pkts: 0</span>
+  </footer>
+</div>
+
+<!-- Solve Results Modal -->
+<div class="modal-overlay" id="solveModal">
+  <div class="modal">
+    <div class="modal-left">
+      <button class="modal-close" id="modalClose">&#x2715; Close</button>
+      <div class="modal-title">Solve Complete</div>
+      <div class="modal-time" id="modalTime">0:00.00</div>
+      <div class="modal-sub" id="modalMoves">0 moves</div>
+      <div class="phase-rows" id="phaseRows"></div>
+      <div class="detail-section" id="detailSection"></div>
+    </div>
+    <div class="modal-right">
+      <div class="panel-title">3D Reconstruction</div>
+      <div class="replay-canvas-wrap">
+        <canvas id="replayCanvas"></canvas>
+      </div>
+      <div class="replay-controls">
+        <button class="hdr-btn" id="replayPrev" style="font-size:14px;padding:4px 10px;">&lsaquo;</button>
+        <div class="replay-step" id="replayStep">move 0 / 0</div>
+        <button class="hdr-btn" id="replayNext" style="font-size:14px;padding:4px 10px;">&rsaquo;</button>
+        <button class="hdr-btn" id="replayPlay" style="padding:4px 10px;">&#x25B6; Play</button>
+        <button class="hdr-btn" id="replaySpeed" style="padding:4px 8px;min-width:32px;">1x</button>
+      </div>
+      <div class="replay-move-log" id="replayMoveLog"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* LZString decompressor */
+const LZS = (function() {
+  const ks = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$';
+  function dc(input) {
+    if (input == null) return ''; if (input === '') return null;
+    input = input.replace(/ /g, '+');
+    return dp(input.length, 32, i => ks.indexOf(input[i]));
+  }
+  function dp(len, rv, gnv) {
+    const d = []; let nx, ei = 4, ds = 4, nb = 3, en = '', res = []; let i, w, bi, rb, mp, pw;
+    const da = { v: gnv(0), p: rv, x: 1 }; for (i = 0; i < 3; i++) d[i] = i;
+    bi = 0; mp = 4; pw = 1; while (pw != mp) { rb = da.v & da.p; da.p >>= 1; if (!da.p) { da.p = rv; da.v = gnv(da.x++); } bi |= (rb > 0 ? 1 : 0) * pw; pw <<= 1; }
+    switch (nx = bi) {
+      case 0: bi = 0; mp = 256; pw = 1; while (pw != mp) { rb = da.v & da.p; da.p >>= 1; if (!da.p) { da.p = rv; da.v = gnv(da.x++); } bi |= (rb > 0 ? 1 : 0) * pw; pw <<= 1; } w = String.fromCharCode(bi); break;
+      case 1: bi = 0; mp = 65536; pw = 1; while (pw != mp) { rb = da.v & da.p; da.p >>= 1; if (!da.p) { da.p = rv; da.v = gnv(da.x++); } bi |= (rb > 0 ? 1 : 0) * pw; pw <<= 1; } w = String.fromCharCode(bi); break;
+      case 2: return '';
+    }
+    d[3] = w; res.push(w);
+    while (true) {
+      if (da.x > len) return '';
+      bi = 0; mp = Math.pow(2, nb); pw = 1; while (pw != mp) { rb = da.v & da.p; da.p >>= 1; if (!da.p) { da.p = rv; da.v = gnv(da.x++); } bi |= (rb > 0 ? 1 : 0) * pw; pw <<= 1; }
+      switch (nx = bi) {
+        case 0: bi = 0; mp = 256; pw = 1; while (pw != mp) { rb = da.v & da.p; da.p >>= 1; if (!da.p) { da.p = rv; da.v = gnv(da.x++); } bi |= (rb > 0 ? 1 : 0) * pw; pw <<= 1; } d[ds++] = String.fromCharCode(bi); nx = ds - 1; ei--; break;
+        case 1: bi = 0; mp = 65536; pw = 1; while (pw != mp) { rb = da.v & da.p; da.p >>= 1; if (!da.p) { da.p = rv; da.v = gnv(da.x++); } bi |= (rb > 0 ? 1 : 0) * pw; pw <<= 1; } d[ds++] = String.fromCharCode(bi); nx = ds - 1; ei--; break;
+        case 2: return res.join('');
+      }
+      if (!ei) { ei = Math.pow(2, nb); nb++; }
+      if (d[nx]) en = d[nx]; else if (nx === ds) en = w + w[0]; else return null;
+      res.push(en); d[ds++] = w + en[0]; ei--; w = en; if (!ei) { ei = Math.pow(2, nb); nb++; }
+    }
+  }
+  return { d: dc };
+})();
+
+/* AES-128 ECB */
+const AES = (function() {
+  const S = new Uint8Array([99,124,119,123,242,107,111,197,48,1,103,43,254,215,171,118,202,130,201,125,250,89,71,240,173,212,162,175,156,164,114,192,183,253,147,38,54,63,247,204,52,165,229,241,113,216,49,21,4,199,35,195,24,150,5,154,7,18,128,226,235,39,178,117,9,131,44,26,27,110,90,160,82,59,214,179,41,227,47,132,83,209,0,237,32,252,177,91,106,203,190,57,74,76,88,207,208,239,170,251,67,77,51,133,69,249,2,127,80,60,159,168,81,163,64,143,146,157,56,245,188,182,218,33,16,255,243,210,205,12,19,236,95,151,68,23,196,167,126,61,100,93,25,115,96,129,79,220,34,42,144,136,70,238,184,20,222,94,11,219,224,50,58,10,73,6,36,92,194,211,172,98,145,149,228,121,231,200,55,109,141,213,78,169,108,86,244,234,101,122,174,8,186,120,37,46,28,166,180,198,232,221,116,31,75,189,139,138,112,62,181,102,72,3,246,14,97,53,87,185,134,193,29,158,225,248,152,17,105,217,142,148,155,30,135,233,206,85,40,223,140,161,137,13,191,230,66,104,65,153,45,15,176,84,187,22]);
+  const IS = new Uint8Array(256); for (let i = 0; i < 256; i++) IS[S[i]] = i;
+  const RC = new Uint8Array([0,1,2,4,8,16,32,64,128,27,54]);
+  function m(a, b) { let p = 0; for (let i = 0; i < 8; i++) { if (b & 1) p ^= a; const h = a & 0x80; a = (a << 1) & 0xff; if (h) a ^= 0x1b; b >>= 1; } return p & 0xff; }
+  function decBlk(s, rk) {
+    const ark = r => { const o = r * 16; for (let i = 0; i < 16; i++) s[i] ^= rk[o + i]; };
+    const isb = () => { for (let i = 0; i < 16; i++) s[i] = IS[s[i]]; };
+    const isr = () => { const t = s.slice(); s[1]=t[13];s[5]=t[1];s[9]=t[5];s[13]=t[9];s[2]=t[10];s[6]=t[14];s[10]=t[2];s[14]=t[6];s[3]=t[7];s[7]=t[11];s[11]=t[15];s[15]=t[3]; };
+    const imc = () => { for (let c = 0; c < 4; c++) { const i=c*4,a=s[i],b=s[i+1],cc=s[i+2],d=s[i+3]; s[i]=(m(a,14)^m(b,11)^m(cc,13)^m(d,9))&0xff;s[i+1]=(m(a,9)^m(b,14)^m(cc,11)^m(d,13))&0xff;s[i+2]=(m(a,13)^m(b,9)^m(cc,14)^m(d,11))&0xff;s[i+3]=(m(a,11)^m(b,13)^m(cc,9)^m(d,14))&0xff; } };
+    ark(10); for (let r = 9; r >= 1; r--) { isr(); isb(); ark(r); imc(); } isr(); isb(); ark(0);
+  }
+  function kexp(k) {
+    const rk = new Uint8Array(176); rk.set(k); let b = 16, rc = 1; const t = new Uint8Array(4);
+    while (b < 176) { for (let i = 0; i < 4; i++) t[i] = rk[b - 4 + i]; if (b % 16 === 0) { const tmp = t[0]; t[0]=t[1];t[1]=t[2];t[2]=t[3];t[3]=tmp; for (let i = 0; i < 4; i++) t[i] = S[t[i]]; t[0] ^= RC[rc++]; } for (let i = 0; i < 4; i++) { rk[b] = rk[b - 16] ^ t[i]; b++; } }
+    return rk;
+  }
+  function encBlk(s, rk) {
+    const ark = r => { const o = r * 16; for (let i = 0; i < 16; i++) s[i] ^= rk[o + i]; };
+    const sb = () => { for (let i = 0; i < 16; i++) s[i] = S[s[i]]; };
+    const sr = () => { const t = s.slice(); s[1]=t[5];s[5]=t[9];s[9]=t[13];s[13]=t[1];s[2]=t[10];s[6]=t[14];s[10]=t[2];s[14]=t[6];s[3]=t[15];s[7]=t[3];s[11]=t[7];s[15]=t[11]; };
+    const mc = () => { for (let c = 0; c < 4; c++) { const i=c*4,a=s[i],b=s[i+1],cc=s[i+2],d=s[i+3]; s[i]=(m(a,2)^m(b,3)^cc^d)&0xff;s[i+1]=(a^m(b,2)^m(cc,3)^d)&0xff;s[i+2]=(a^b^m(cc,2)^m(d,3))&0xff;s[i+3]=(m(a,3)^b^cc^m(d,2))&0xff; } };
+    ark(0); for (let r = 1; r <= 9; r++) { sb(); sr(); mc(); ark(r); } sb(); sr(); ark(10);
+  }
+  function make(k) { const rk = kexp(k); return { enc: b => encBlk(b, rk), dec: b => decBlk(b, rk) }; }
+  return { make };
+})();
+
+/* Crypto bootstrap */
+const KEYS = ['NoJgjANGYJwQrADgjEUAMBmKAWCP4JNIRswt81Yp5DztE1EB2AXSA','NoRg7ANAzArNAc1IigFgqgTB9MCcE8cAbBCJpKgeaSAAxTSPxgC6QA'];
+let aes = null, iv_ = null;
+function initKeys(mac) {
+  const parts = mac.split(':').map(x => parseInt(x, 16));
+  const key = JSON.parse(LZS.d(KEYS[0]));
+  const iv = JSON.parse(LZS.d(KEYS[1]));
+  for (let i = 0; i < 6; i++) { key[i] = (key[i] + parts[5 - i]) % 255; iv[i] = (iv[i] + parts[5 - i]) % 255; }
+  const k16 = new Uint8Array(16); k16.set(key.slice(0, 16));
+  aes = AES.make(k16); iv_ = iv.slice(0, 16);
+}
+function decrypt(u8) {
+  const r = Array.from(u8);
+  if (r.length > 16) {
+    const off = r.length - 16, tb = new Uint8Array(r.slice(off));
+    aes.dec(tb); for (let i = 0; i < 16; i++) r[i + off] = (tb[i] ^ (iv_[i] | 0)) & 0xff;
+  }
+  const f = new Uint8Array(r); aes.dec(f); for (let i = 0; i < 16; i++) f[i] = (f[i] ^ (iv_[i] | 0)) & 0xff;
+  return f;
+}
+function encrypt(arr) {
+  const r = new Uint8Array(arr);
+  for (let i = 0; i < 16; i++) r[i] = (r[i] ^ (iv_[i] | 0)) & 0xff;
+  aes.enc(r);
+  if (r.length > 16) {
+    const off = r.length - 16, bl = r.slice(off);
+    for (let i = 0; i < 16; i++) bl[i] = (bl[i] ^ (iv_[i] | 0)) & 0xff;
+    aes.enc(bl); for (let i = 0; i < 16; i++) r[i + off] = bl[i];
+  }
+  return r;
+}
+
+/* Cube State Model
+   Facelet order: U=0-8, D=9-17, F=18-26, B=27-35, R=36-44, L=45-53
+   Colors: 0=W(U), 1=Y(D), 2=G(F), 3=B(B), 4=R(R), 5=O(L) */
+const FACE_COLORS_HEX = ['#ffffff','#ffff00','#00cc55','#2255ff','#ff2200','#ff8800'];
+const FACE_COLORS_THREE = FACE_COLORS_HEX.map(h => new THREE.Color(h));
+
+function solvedState() {
+  const s = new Uint8Array(54);
+  for (let f = 0; f < 6; f++) for (let i = 0; i < 9; i++) s[f*9+i] = f;
+  return s;
+}
+
+const MOVE_PERMS = {
+  F:   [[18,20,26,24],[19,23,25,21],[6,36,11,53],[7,39,10,50],[8,42,9,47]],
+  "F'":[[18,24,26,20],[19,21,25,23],[6,53,11,36],[7,50,10,39],[8,47,9,42]],
+  B:   [[27,29,35,33],[28,32,34,30],[2,45,17,38],[1,48,16,41],[0,51,15,44]],
+  "B'":[[27,33,35,29],[28,30,34,32],[2,38,17,45],[1,41,16,48],[0,44,15,51]],
+  U:   [[0,2,8,6],[1,5,7,3],[18,27,36,45],[19,28,37,46],[20,29,38,47]],
+  "U'":[[0,6,8,2],[1,3,7,5],[18,45,36,27],[19,46,37,28],[20,47,38,29]],
+  D:   [[9,11,17,15],[10,14,16,12],[24,51,33,42],[25,52,34,43],[26,53,35,44]],
+  "D'":[[9,15,17,11],[10,12,16,14],[24,42,33,51],[25,43,34,52],[26,44,35,53]],
+  L:   [[45,47,53,51],[46,50,52,48],[18,0,29,9],[21,3,32,12],[24,6,35,15]],
+  "L'":[[45,51,53,47],[46,48,52,50],[9,29,0,18],[12,32,3,21],[15,35,6,24]],
+  R:   [[36,38,44,42],[37,41,43,39],[2,27,17,20],[5,30,14,23],[8,33,11,26]],
+  "R'":[[36,42,44,38],[37,39,43,41],[2,20,17,27],[5,23,14,30],[8,26,11,33]],
+};
+
+function applyMoveByName(state, moveName) {
+  const cycles = MOVE_PERMS[moveName];
+  if (!cycles) return state;
+  const s = new Uint8Array(state);
+  for (const [a,b,c,d] of cycles) { const t=s[a]; s[a]=s[d]; s[d]=s[c]; s[c]=s[b]; s[b]=t; }
+  return s;
+}
+
+const PROTO_FACE_NAMES = ['F','B','U','D','L','R'];
+function protoMoveToName(v) {
+  const face = PROTO_FACE_NAMES[v >> 1] || '?';
+  return face + ((v & 1) ? "'" : '');
+}
+
+function isSolved(state) {
+  for (let i = 0; i < 54; i++) if (state[i] !== Math.floor(i/9)) return false;
+  return true;
+}
+
+/* ════════════════════════════════════════════════════════
+   Orientation-independent CFOP Phase Detection
+   Works for any bottom face color. Centers fixed:
+   U=s[4], D=s[13], F=s[22], B=s[31], R=s[40], L=s[49]
+════════════════════════════════════════════════════════ */
+const CROSS_EDGE_DATA = {
+  U: { center:4,  edges:[1,3,5,7],      adjs:[[28,31],[46,49],[37,40],[19,22]] },
+  D: { center:13, edges:[10,12,14,16],  adjs:[[25,22],[52,49],[43,40],[34,31]] },
+  F: { center:22, edges:[19,21,23,25],  adjs:[[7,4],[50,49],[39,40],[10,13]] },
+  B: { center:31, edges:[28,30,32,34],  adjs:[[1,4],[41,40],[48,49],[16,13]] },
+  R: { center:40, edges:[37,39,41,43],  adjs:[[5,4],[23,22],[30,31],[14,13]] },
+  L: { center:49, edges:[46,48,50,52],  adjs:[[3,4],[32,31],[21,22],[12,13]] },
+};
+const OLL_TOP_DATA = {
+  D: { center:4,  stickers:[0,1,2,3,4,5,6,7,8] },
+  U: { center:13, stickers:[9,10,11,12,13,14,15,16,17] },
+  F: { center:31, stickers:[27,28,29,30,31,32,33,34,35] },
+  B: { center:22, stickers:[18,19,20,21,22,23,24,25,26] },
+  R: { center:49, stickers:[45,46,47,48,49,50,51,52,53] },
+  L: { center:40, stickers:[36,37,38,39,40,41,42,43,44] },
+};
+const F2L_DATA = {
+  D: [
+    s => s[11]===s[13]&&s[26]===s[22]&&s[42]===s[40] && s[23]===s[22]&&s[39]===s[40],
+    s => s[9]===s[13]&&s[24]===s[22]&&s[53]===s[49] && s[21]===s[22]&&s[50]===s[49],
+    s => s[17]===s[13]&&s[44]===s[40]&&s[33]===s[31] && s[41]===s[40]&&s[30]===s[31],
+    s => s[15]===s[13]&&s[51]===s[49]&&s[35]===s[31] && s[48]===s[49]&&s[32]===s[31],
+  ],
+  U: [
+    s => s[8]===s[4]&&s[36]===s[40]&&s[20]===s[22] && s[23]===s[22]&&s[39]===s[40],
+    s => s[6]===s[4]&&s[47]===s[49]&&s[18]===s[22] && s[21]===s[22]&&s[50]===s[49],
+    s => s[2]===s[4]&&s[38]===s[40]&&s[27]===s[31] && s[41]===s[40]&&s[30]===s[31],
+    s => s[0]===s[4]&&s[45]===s[49]&&s[29]===s[31] && s[48]===s[49]&&s[32]===s[31],
+  ],
+  F: [
+    s => s[20]===s[22]&&s[36]===s[40]&&s[8]===s[4] && s[37]===s[40]&&s[5]===s[4],
+    s => s[18]===s[22]&&s[47]===s[49]&&s[6]===s[4] && s[46]===s[49]&&s[3]===s[4],
+    s => s[26]===s[22]&&s[42]===s[40]&&s[11]===s[13] && s[43]===s[40]&&s[14]===s[13],
+    s => s[24]===s[22]&&s[53]===s[49]&&s[9]===s[13] && s[52]===s[49]&&s[12]===s[13],
+  ],
+  B: [
+    s => s[27]===s[31]&&s[38]===s[40]&&s[2]===s[4] && s[37]===s[40]&&s[5]===s[4],
+    s => s[29]===s[31]&&s[45]===s[49]&&s[0]===s[4] && s[46]===s[49]&&s[3]===s[4],
+    s => s[33]===s[31]&&s[44]===s[40]&&s[17]===s[13] && s[43]===s[40]&&s[14]===s[13],
+    s => s[35]===s[31]&&s[51]===s[49]&&s[15]===s[13] && s[52]===s[49]&&s[12]===s[13],
+  ],
+  R: [
+    s => s[36]===s[40]&&s[20]===s[22]&&s[8]===s[4] && s[19]===s[22]&&s[7]===s[4],
+    s => s[38]===s[40]&&s[27]===s[31]&&s[2]===s[4] && s[28]===s[31]&&s[1]===s[4],
+    s => s[42]===s[40]&&s[26]===s[22]&&s[11]===s[13] && s[25]===s[22]&&s[10]===s[13],
+    s => s[44]===s[40]&&s[33]===s[31]&&s[17]===s[13] && s[34]===s[31]&&s[16]===s[13],
+  ],
+  L: [
+    s => s[47]===s[49]&&s[18]===s[22]&&s[6]===s[4] && s[19]===s[22]&&s[7]===s[4],
+    s => s[45]===s[49]&&s[29]===s[31]&&s[0]===s[4] && s[28]===s[31]&&s[1]===s[4],
+    s => s[53]===s[49]&&s[24]===s[22]&&s[9]===s[13] && s[25]===s[22]&&s[10]===s[13],
+    s => s[51]===s[49]&&s[35]===s[31]&&s[15]===s[13] && s[34]===s[31]&&s[16]===s[13],
+  ],
+};
+
+function isCrossCompleteForFace(s, face) {
+  const d = CROSS_EDGE_DATA[face];
+  return d.edges.every(i => s[i] === s[d.center]) && d.adjs.every(([adj, ac]) => s[adj] === s[ac]);
+}
+function isOLLCompleteForFace(s, bottomFace) {
+  const d = OLL_TOP_DATA[bottomFace];
+  return d.stickers.every(i => s[i] === s[d.center]);
+}
+function isF2LCompleteForFace(s, face) { return F2L_DATA[face].every(fn => fn(s)); }
+function detectActiveFace(s) {
+  return ['D','U','F','B','R','L'].find(f => isCrossCompleteForFace(s, f)) || null;
+}
+
+let activeSolveFace = null;
+
+function getCFOPPhase(s) {
+  if (isSolved(s)) return 'solved';
+  if (activeSolveFace === null) {
+    const detected = detectActiveFace(s);
+    if (detected) activeSolveFace = detected;
+  }
+  const face = activeSolveFace || 'D';
+  if (isF2LCompleteForFace(s, face) && isOLLCompleteForFace(s, face)) return 'pll';
+  if (isF2LCompleteForFace(s, face)) return 'oll';
+  if (isCrossCompleteForFace(s, face)) {
+    const pairs = [0,1,2,3].filter(i => F2L_DATA[face][i](s));
+    return `f2l${pairs.length + 1}`;
+  }
+  return 'cross';
+}
+
+/* THREE.JS Cube Renderer */
+function makeCubeScene(canvasEl) {
+  const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setClearColor(0x07090d, 1);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+  camera.position.set(5.5, 4.5, 6);
+  camera.lookAt(0, 0, 0);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+  const dl = new THREE.DirectionalLight(0xffffff, 0.6); dl.position.set(5, 8, 6); scene.add(dl);
+  const dl2 = new THREE.DirectionalLight(0x8899ff, 0.3); dl2.position.set(-4, -3, -4); scene.add(dl2);
+  let isDragging = false, lastMX = 0, lastMY = 0;
+  const cubeGroup = new THREE.Group(); scene.add(cubeGroup);
+  cubeGroup.rotation.x = 0.35; cubeGroup.rotation.y = -0.45;
+  canvasEl.addEventListener('mousedown', e => { isDragging = true; lastMX = e.clientX; lastMY = e.clientY; });
+  canvasEl.addEventListener('touchstart', e => { isDragging = true; lastMX = e.touches[0].clientX; lastMY = e.touches[0].clientY; }, {passive:true});
+  const onMove = (mx, my) => {
+    if (!isDragging) return;
+    cubeGroup.rotation.y += (mx - lastMX) * 0.012;
+    cubeGroup.rotation.x += (my - lastMY) * 0.012;
+    cubeGroup.rotation.x = Math.max(-1.4, Math.min(1.4, cubeGroup.rotation.x));
+    lastMX = mx; lastMY = my;
+  };
+  window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+  window.addEventListener('touchmove', e => onMove(e.touches[0].clientX, e.touches[0].clientY), {passive:true});
+  window.addEventListener('mouseup', () => isDragging = false);
+  window.addEventListener('touchend', () => isDragging = false);
+  const STICKER_INSET = 0.03, CUBIE_SIZE = 0.94, GAP = 1.0;
+  const blackMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
+  const colorMats = FACE_COLORS_HEX.map(h => new THREE.MeshLambertMaterial({ color: new THREE.Color(h) }));
+  function getFaceletIdx(cx, cy, cz, face) {
+    let row, col, base;
+    switch(face) {
+      case 0: base=0;  row=1-cz; col=cx+1; break;
+      case 1: base=9;  row=1-cz; col=cx+1; break;
+      case 2: base=18; row=1-cy; col=cx+1; break;
+      case 3: base=27; row=1-cy; col=1-cx; break;
+      case 4: base=36; row=1-cy; col=1-cz; break;
+      case 5: base=45; row=1-cy; col=cz+1; break;
+    }
+    return base + row*3 + col;
+  }
+  const cubies = [];
+  const FACES_NORMALS = [[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[1,0,0],[-1,0,0]];
+  for (let cx=-1; cx<=1; cx++) {
+    for (let cy=-1; cy<=1; cy++) {
+      for (let cz=-1; cz<=1; cz++) {
+        if (cx===0 && cy===0 && cz===0) continue;
+        const group = new THREE.Group();
+        group.position.set(cx*GAP, cy*GAP, cz*GAP);
+        cubeGroup.add(group);
+        const geo = new THREE.BoxGeometry(CUBIE_SIZE, CUBIE_SIZE, CUBIE_SIZE);
+        const body = new THREE.Mesh(geo, blackMat);
+        group.add(body);
+        const stickerMeshes = [];
+        const facesToShow = [];
+        if (cy===1) facesToShow.push(0); if (cy===-1) facesToShow.push(1);
+        if (cz===1) facesToShow.push(2); if (cz===-1) facesToShow.push(3);
+        if (cx===1) facesToShow.push(4); if (cx===-1) facesToShow.push(5);
+        for (const face of facesToShow) {
+          const [nx,ny,nz] = FACES_NORMALS[face];
+          const stickerGeo = new THREE.PlaneGeometry(CUBIE_SIZE-STICKER_INSET*2, CUBIE_SIZE-STICKER_INSET*2);
+          const stickerMat = new THREE.MeshLambertMaterial({ color: 0x111111, side: THREE.FrontSide });
+          const sticker = new THREE.Mesh(stickerGeo, stickerMat);
+          const offset = CUBIE_SIZE/2 + 0.002;
+          sticker.position.set(nx*offset, ny*offset, nz*offset);
+          if (face===0) sticker.rotation.x = -Math.PI/2;
+          else if (face===1) sticker.rotation.x = Math.PI/2;
+          else if (face===3) sticker.rotation.y = Math.PI;
+          else if (face===4) sticker.rotation.y = Math.PI/2;
+          else if (face===5) sticker.rotation.y = -Math.PI/2;
+          group.add(sticker);
+          stickerMeshes.push({ mesh: sticker, face, faceletIdx: getFaceletIdx(cx,cy,cz,face) });
+        }
+        cubies.push({ group, stickerMeshes, cx, cy, cz, initCx: cx, initCy: cy, initCz: cz });
+      }
+    }
+  }
+  function updateColors(state) {
+    for (const cubie of cubies)
+      for (const { mesh, faceletIdx } of cubie.stickerMeshes)
+        mesh.material.color.set(FACE_COLORS_THREE[state[faceletIdx]] || FACE_COLORS_THREE[0]);
+  }
+  function resetToSolved(state) {
+    animQueue.length = 0; animating = false;
+    for (const cubie of cubies) {
+      if (cubie.group.parent !== cubeGroup) {
+        cubie.group.parent.remove(cubie.group);
+        cubeGroup.add(cubie.group);
+      }
+      cubie.group.position.set(cubie.initCx * GAP, cubie.initCy * GAP, cubie.initCz * GAP);
+      cubie.group.rotation.set(0, 0, 0);
+      cubie.cx = cubie.initCx; cubie.cy = cubie.initCy; cubie.cz = cubie.initCz;
+    }
+    updateColors(state);
+  }
+  let animating = false;
+  const animQueue = [];
+  function enqueueMove(moveName, onDone) { animQueue.push({ moveName, onDone }); if (!animating) processQueue(); }
+  function processQueue() {
+    if (animQueue.length === 0) { animating = false; return; }
+    animating = true;
+    const { moveName, onDone } = animQueue.shift();
+    doAnimatedMove(moveName, () => { onDone && onDone(); processQueue(); });
+  }
+  const MOVE_AXIS_SLICE = {
+    F:   { axis:'z', dir:-1, sliceVal:1 },  "F'": { axis:'z', dir:1,  sliceVal:1 },
+    B:   { axis:'z', dir:1,  sliceVal:-1 }, "B'": { axis:'z', dir:-1, sliceVal:-1 },
+    U:   { axis:'y', dir:-1, sliceVal:1 },  "U'": { axis:'y', dir:1,  sliceVal:1 },
+    D:   { axis:'y', dir:1,  sliceVal:-1 }, "D'": { axis:'y', dir:-1, sliceVal:-1 },
+    R:   { axis:'x', dir:-1, sliceVal:1 },  "R'": { axis:'x', dir:1,  sliceVal:1 },
+    L:   { axis:'x', dir:1,  sliceVal:-1 }, "L'": { axis:'x', dir:-1, sliceVal:-1 },
+  };
+  let moveAnimSpeed = 120;
+  function doAnimatedMove(moveName, done) {
+    const cfg = MOVE_AXIS_SLICE[moveName];
+    if (!cfg) { done && done(); return; }
+    const { axis, dir, sliceVal } = cfg;
+    const sliceCubies = cubies.filter(c => Math.round(c[axis === 'x' ? 'cx' : axis === 'y' ? 'cy' : 'cz']) === sliceVal);
+    const pivot = new THREE.Group(); cubeGroup.add(pivot);
+    for (const c of sliceCubies) {
+      cubeGroup.remove(c.group); pivot.add(c.group);
+      c.group.position.set(c.cx * GAP, c.cy * GAP, c.cz * GAP);
+    }
+    const targetAngle = dir * Math.PI / 2;
+    const startTime = performance.now();
+    function animate(now) {
+      const t = Math.min((now - startTime) / moveAnimSpeed, 1);
+      const eased = t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
+      const angle = targetAngle * eased;
+      if (axis === 'x') pivot.rotation.x = angle;
+      else if (axis === 'y') pivot.rotation.y = angle;
+      else pivot.rotation.z = angle;
+      if (t < 1) { requestAnimationFrame(animate); } else {
+        pivot.rotation.set(axis==='x'?targetAngle:0, axis==='y'?targetAngle:0, axis==='z'?targetAngle:0);
+        for (const c of sliceCubies) {
+          const worldMat = new THREE.Matrix4();
+          worldMat.multiplyMatrices(pivot.matrixWorld, c.group.matrix);
+          pivot.remove(c.group); cubeGroup.add(c.group);
+          const cubeGroupInv = new THREE.Matrix4().copy(cubeGroup.matrixWorld).invert();
+          const localMat = new THREE.Matrix4().multiplyMatrices(cubeGroupInv, worldMat);
+          c.group.position.setFromMatrixPosition(localMat);
+          c.group.rotation.setFromRotationMatrix(localMat);
+          ['x','y','z'].forEach(ax => { c.group.position[ax] = Math.round(c.group.position[ax]); });
+          c.cx = Math.round(c.group.position.x / GAP);
+          c.cy = Math.round(c.group.position.y / GAP);
+          c.cz = Math.round(c.group.position.z / GAP);
+          ['x','y','z'].forEach(ax => { c.group.rotation[ax] = Math.round(c.group.rotation[ax] / (Math.PI/2)) * (Math.PI/2); });
+        }
+        cubeGroup.remove(pivot); done && done();
+      }
+    }
+    requestAnimationFrame(animate);
+  }
+  function resize() {
+    const w = canvasEl.clientWidth, h = canvasEl.clientHeight;
+    if (w === 0 || h === 0) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  function renderLoop() { requestAnimationFrame(renderLoop); resize(); renderer.render(scene, camera); }
+  renderLoop();
+  return { updateColors, resetToSolved, enqueueMove, set animSpeed(v) { moveAnimSpeed = v; }, cubeGroup };
+}
+
+/* Replay Cube */
+function makeCubeSceneReplay(canvasEl) {
+  const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setClearColor(0x07090d, 1);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+  camera.position.set(5.5, 4.5, 6); camera.lookAt(0,0,0);
+  scene.add(new THREE.AmbientLight(0xffffff,0.7));
+  const dl = new THREE.DirectionalLight(0xffffff,0.6); dl.position.set(5,8,6); scene.add(dl);
+  const cubeGroup = new THREE.Group(); scene.add(cubeGroup);
+  cubeGroup.rotation.x = 0.35; cubeGroup.rotation.y = -0.45;
+  let drag=false,lx=0,ly=0;
+  canvasEl.addEventListener('mousedown',e=>{drag=true;lx=e.clientX;ly=e.clientY;});
+  canvasEl.addEventListener('touchstart',e=>{drag=true;lx=e.touches[0].clientX;ly=e.touches[0].clientY;},{passive:true});
+  const mv=(mx,my)=>{if(!drag)return;cubeGroup.rotation.y+=(mx-lx)*0.014;cubeGroup.rotation.x+=(my-ly)*0.014;lx=mx;ly=my;};
+  window.addEventListener('mousemove',e=>mv(e.clientX,e.clientY));
+  window.addEventListener('touchmove',e=>mv(e.touches[0].clientX,e.touches[0].clientY),{passive:true});
+  window.addEventListener('mouseup',()=>drag=false); window.addEventListener('touchend',()=>drag=false);
+  const cubies = [], blackMat = new THREE.MeshLambertMaterial({color:0x111111});
+  const GAP=1.0, CS=0.94, SI=0.03;
+  const FACES_NORMALS=[[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[1,0,0],[-1,0,0]];
+  function getFI(cx,cy,cz,face) {
+    let row,col,base;
+    switch(face){
+      case 0:base=0; row=cz+1; col=cx+1;break;
+      case 1:base=9; row=1-cz; col=cx+1;break;
+      case 2:base=18;row=1-cy;col=cx+1;break;
+      case 3:base=27;row=1-cy;col=1-cx;break;
+      case 4:base=36;row=1-cy;col=1-cz;break;
+      case 5:base=45;row=1-cy;col=cz+1;break;
+    }
+    return base+row*3+col;
+  }
+  for(let cx=-1;cx<=1;cx++)for(let cy=-1;cy<=1;cy++)for(let cz=-1;cz<=1;cz++){
+    if(cx===0&&cy===0&&cz===0)continue;
+    const g=new THREE.Group();g.position.set(cx*GAP,cy*GAP,cz*GAP);cubeGroup.add(g);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(CS,CS,CS),blackMat));
+    const sm=[];
+    const fts=[];
+    if(cy===1)fts.push(0);if(cy===-1)fts.push(1);if(cz===1)fts.push(2);
+    if(cz===-1)fts.push(3);if(cx===1)fts.push(4);if(cx===-1)fts.push(5);
+    for(const face of fts){
+      const [nx,ny,nz]=FACES_NORMALS[face];
+      const mat=new THREE.MeshLambertMaterial({color:0x111111});
+      const st=new THREE.Mesh(new THREE.PlaneGeometry(CS-SI*2,CS-SI*2),mat);
+      const off=CS/2+0.002;
+      st.position.set(nx*off,ny*off,nz*off);
+      if(face===0)st.rotation.x=-Math.PI/2;else if(face===1)st.rotation.x=Math.PI/2;
+      else if(face===3)st.rotation.y=Math.PI;else if(face===4)st.rotation.y=Math.PI/2;
+      else if(face===5)st.rotation.y=-Math.PI/2;
+      g.add(st);sm.push({mesh:st,face,faceletIdx:getFI(cx,cy,cz,face)});
+    }
+    cubies.push({group:g,stickerMeshes:sm,cx,cy,cz});
+  }
+  function updateColors(state) {
+    for(const c of cubies) for(const {mesh,faceletIdx} of c.stickerMeshes)
+      mesh.material.color.set(FACE_COLORS_THREE[state[faceletIdx]]||FACE_COLORS_THREE[0]);
+  }
+  function resize(){
+    const w=canvasEl.clientWidth,h=canvasEl.clientHeight;
+    if(!w||!h)return;
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  }
+  function loop(){requestAnimationFrame(loop);resize();renderer.render(scene,camera);}
+  loop();
+  return {updateColors};
+}
+
+/* Solve Recorder */
+let solveRecord = [], solveRecording = false, solveStartTs = 0;
+function startRecording() {
+  solveRecord = []; solveRecording = true; solveStartTs = Date.now();
+  solveRecord.push({ state: new Uint8Array(cubeState), move: null, ts: 0, phase: getCFOPPhase(cubeState) });
+}
+function recordMove(moveName) {
+  if (!solveRecording) return;
+  const ts = Date.now() - solveStartTs;
+  const phase = getCFOPPhase(cubeState);
+  solveRecord.push({ state: new Uint8Array(cubeState), move: moveName, ts, phase });
+}
+function stopRecording() { solveRecording = false; }
+
+/* CFOP Analysis */
+function analyseSolve(record, totalMs) {
+  if (record.length < 2) return null;
+  // Detect the solve face from first state where cross is complete
+  let solveFace = null;
+  for (const {state} of record) {
+    const f = ['D','U','F','B','R','L'].find(face => isCrossCompleteForFace(state, face));
+    if (f) { solveFace = f; break; }
+  }
+  if (!solveFace) solveFace = 'D';
+
+  const phaseCompletionTs = {};
+  for (let i = 0; i < record.length; i++) {
+    const { state, ts } = record[i];
+    if (phaseCompletionTs['cross'] === undefined && isCrossCompleteForFace(state, solveFace)) {
+      phaseCompletionTs['cross'] = ts;
+    }
+    if (phaseCompletionTs['cross'] !== undefined) {
+      const pairsCount = [0,1,2,3].filter(pi => F2L_DATA[solveFace][pi](state)).length;
+      if (phaseCompletionTs['f2l1'] === undefined && pairsCount >= 1) phaseCompletionTs['f2l1'] = ts;
+      if (phaseCompletionTs['f2l2'] === undefined && pairsCount >= 2) phaseCompletionTs['f2l2'] = ts;
+      if (phaseCompletionTs['f2l3'] === undefined && pairsCount >= 3) phaseCompletionTs['f2l3'] = ts;
+      if (phaseCompletionTs['f2l4'] === undefined && pairsCount >= 4) phaseCompletionTs['f2l4'] = ts;
+    }
+    if (phaseCompletionTs['f2l4'] !== undefined) {
+      if (phaseCompletionTs['oll'] === undefined && isOLLCompleteForFace(state, solveFace)) phaseCompletionTs['oll'] = ts;
+    }
+    if (phaseCompletionTs['oll'] !== undefined) {
+      if (phaseCompletionTs['pll'] === undefined && isSolved(state)) phaseCompletionTs['pll'] = ts;
+    }
+  }
+
+  const get = key => phaseCompletionTs[key] !== undefined ? phaseCompletionTs[key] : totalMs;
+  const phaseBoundaries = [0, get('cross'), get('f2l4'), get('oll'), get('pll')];
+  const phaseNames = ['Cross', 'F2L', 'OLL', 'PLL'];
+  const phases = [];
+  for (let i = 0; i < 4; i++) {
+    const start = phaseBoundaries[i], end = phaseBoundaries[i+1];
+    const dur = Math.max(0, end - start);
+    let movesInPhase = 0, maxPause = 0, prevTs = start;
+    for (const entry of record) {
+      if (entry.ts >= start && entry.ts <= end && entry.move) {
+        const gap = entry.ts - prevTs; if (gap > maxPause) maxPause = gap;
+        prevTs = entry.ts; movesInPhase++;
+      }
+    }
+    let firstMoveTs = end;
+    for (const entry of record) {
+      if (entry.ts > start && entry.ts <= end && entry.move) { firstMoveTs = entry.ts; break; }
+    }
+    const recogMs = Math.min(firstMoveTs - start, dur * 0.6);
+    const execMs = dur - recogMs;
+    phases.push({ name: phaseNames[i], start, end, dur, recogMs, execMs, moves: movesInPhase });
+  }
+
+  const f2lMilestones = ['f2l1','f2l2','f2l3','f2l4'];
+  const f2lPairs = [];
+  let f2lStart = phaseCompletionTs['cross'] !== undefined ? phaseCompletionTs['cross'] : 0;
+  for (let i = 0; i < 4; i++) {
+    const end = phaseCompletionTs[f2lMilestones[i]] !== undefined
+      ? phaseCompletionTs[f2lMilestones[i]]
+      : (phaseCompletionTs['f2l4'] !== undefined ? phaseCompletionTs['f2l4'] : totalMs);
+    const dur = Math.max(0, end - f2lStart);
+    let moves = 0;
+    for (const entry of record) { if (entry.ts > f2lStart && entry.ts <= end && entry.move) moves++; }
+    f2lPairs.push({ num: i+1, start: f2lStart, end, dur, moves });
+    f2lStart = end;
+  }
+
+  return { phases, f2lPairs, totalMs,
+    crossTs: get('cross'), f2l4Ts: get('f2l4'), ollTs: get('oll'), pllTs: get('pll') };
+}
+
+/* Modal & Replay */
+let replayCubeScene = null, replayRecord = [], replayIdx = 0, replayPlaying = false, replayTimer = null;
+const REPLAY_SPEEDS = [300, 150, 600];
+let replaySpeedIdx = 0;
+
+function openSolveModal(solve) {
+  const { record, ms: totalMs, moves: movesCount, inspDuration = 0, penalty } = solve;
+  replayRecord = record;
+  document.getElementById('solveModal').classList.add('open');
+
+  const displayMs = penalty === '+2' ? totalMs + 2000 : totalMs;
+  document.getElementById('modalTime').textContent = penalty === 'dnf' ? 'DNF' : formatTime(displayMs);
+  const tps = (movesCount / (totalMs / 1000)).toFixed(1);
+  const inspStr = inspDuration > 0 ? ` · insp ${(inspDuration/1000).toFixed(1)}s` : '';
+  document.getElementById('modalMoves').textContent = `${movesCount} moves · ${tps} tps${inspStr}`;
+
+  const analysis = analyseSolve(record, totalMs);
+  const phasesEl = document.getElementById('phaseRows');
+  phasesEl.innerHTML = '';
+  if (analysis) {
+    const phaseClasses = ['cross','f2l','oll','pll'];
+    analysis.phases.forEach((p, i) => {
+      const pct = Math.round(p.dur / totalMs * 100);
+      const phaseTps = p.dur > 0 && p.moves > 0 ? `${(p.moves/(p.dur/1000)).toFixed(1)} tps` : '';
+      phasesEl.innerHTML += `
+        <div class="phase-row ${phaseClasses[i]}">
+          <div class="phase-label">${p.name}</div>
+          <div class="phase-bar-wrap"><div class="phase-bar" style="width:${pct}%"></div></div>
+          <div class="phase-time-col">
+            <span class="phase-time">${formatTime(p.dur)}</span>
+            <span class="phase-tps">${phaseTps}</span>
+          </div>
+        </div>`;
+    });
+    const detailEl = document.getElementById('detailSection');
+    let html = '<div class="detail-section"><div class="detail-title">Recognition vs Execution</div><div class="detail-grid">';
+    analysis.phases.forEach(p => {
+      html += `<div class="detail-item"><div class="di-label">${p.name} recog</div><div class="di-val di-recog">${formatTime(p.recogMs)}</div></div>
+      <div class="detail-item"><div class="di-label">${p.name} exec</div><div class="di-val di-exec">${formatTime(p.execMs)}</div></div>`;
+    });
+    html += '</div></div>';
+    html += '<div class="detail-section" style="margin-top:14px"><div class="detail-title">F2L Pair Breakdown</div><div class="detail-grid">';
+    analysis.f2lPairs.forEach(p => {
+      html += `<div class="detail-item"><div class="di-label">Pair ${p.num}</div><div class="di-val" style="color:var(--blue);font-size:19px;">${formatTime(p.dur)} <span style="font-size:11px;color:var(--muted)">${p.moves}mv</span></div></div>`;
+    });
+    html += '</div></div>';
+    detailEl.innerHTML = html;
+  }
+
+  if (!replayCubeScene) replayCubeScene = makeCubeSceneReplay(document.getElementById('replayCanvas'));
+  replayIdx = 0;
+  replayShowStep(0);
+  renderReplayMoveLog(analysis);
+}
+
+function renderReplayMoveLog(analysis) {
+  const el = document.getElementById('replayMoveLog');
+  const phaseForTs = (ts) => {
+    if (!analysis) return '';
+    if (ts <= analysis.crossTs) return 'phase-cross';
+    if (ts <= analysis.f2l4Ts) return 'phase-f2l';
+    if (ts <= analysis.ollTs) return 'phase-oll';
+    return 'phase-pll';
+  };
+  el.innerHTML = replayRecord.map((entry, i) => {
+    if (!entry.move) return '';
+    const cls = phaseForTs(entry.ts);
+    return `<span class="rml-chip ${cls}" data-idx="${i}" onclick="replayJumpTo(${i})">${entry.move}</span>`;
+  }).join('');
+}
+
+function replayShowStep(idx) {
+  if (!replayCubeScene || !replayRecord.length) return;
+  idx = Math.max(0, Math.min(replayRecord.length-1, idx));
+  replayIdx = idx;
+  replayCubeScene.updateColors(replayRecord[idx].state);
+  const totalMoves = replayRecord.filter(r=>r.move).length;
+  const movesShown = replayRecord.slice(0,idx+1).filter(r=>r.move).length;
+  let stepText = `move ${movesShown} / ${totalMoves}`;
+  if (replayRecord[idx].move) stepText += ` — ${replayRecord[idx].move}`;
+  document.getElementById('replayStep').textContent = stepText;
+  document.querySelectorAll('.rml-chip').forEach(el => el.classList.remove('active'));
+  const chip = document.querySelector(`.rml-chip[data-idx="${idx}"]`);
+  if (chip) { chip.classList.add('active'); chip.scrollIntoView({block:'nearest',inline:'center'}); }
+}
+
+function replayJumpTo(idx) {
+  clearInterval(replayTimer); replayPlaying = false;
+  document.getElementById('replayPlay').textContent = '&#x25B6; Play';
+  replayShowStep(idx);
+}
+
+document.getElementById('replayPrev').onclick = () => replayJumpTo(replayIdx - 1);
+document.getElementById('replayNext').onclick = () => replayJumpTo(replayIdx + 1);
+document.getElementById('replayPlay').onclick = () => {
+  if (replayPlaying) {
+    clearInterval(replayTimer); replayPlaying = false;
+    document.getElementById('replayPlay').textContent = '&#x25B6; Play';
+  } else {
+    replayPlaying = true;
+    document.getElementById('replayPlay').textContent = '⏸ Pause';
+    if (replayIdx >= replayRecord.length - 1) replayIdx = 0;
+    replayTimer = setInterval(() => {
+      if (replayIdx >= replayRecord.length - 1) {
+        clearInterval(replayTimer); replayPlaying = false;
+        document.getElementById('replayPlay').textContent = '&#x25B6; Play';
+      } else { replayShowStep(replayIdx + 1); }
+    }, REPLAY_SPEEDS[replaySpeedIdx]);
+  }
+};
+document.getElementById('replaySpeed').onclick = () => {
+  replaySpeedIdx = (replaySpeedIdx + 1) % REPLAY_SPEEDS.length;
+  document.getElementById('replaySpeed').textContent = ['1x','2x','½x'][replaySpeedIdx];
+  if (replayPlaying) {
+    clearInterval(replayTimer);
+    replayTimer = setInterval(() => {
+      if (replayIdx >= replayRecord.length - 1) {
+        clearInterval(replayTimer); replayPlaying = false;
+        document.getElementById('replayPlay').textContent = '&#x25B6; Play';
+      } else { replayShowStep(replayIdx + 1); }
+    }, REPLAY_SPEEDS[replaySpeedIdx]);
+  }
+};
+document.getElementById('modalClose').onclick = () => {
+  document.getElementById('solveModal').classList.remove('open');
+  clearInterval(replayTimer); replayPlaying = false;
+};
+
+/* Timer State Machine */
+const TIMER = { IDLE:'idle', INSPECTION:'inspection', SOLVING:'solving', SOLVED:'solved' };
+let timerState = TIMER.IDLE;
+let timerStart = 0, timerEnd = 0, inspectionStart = 0, inspectionDuration = 0;
+let timerInterval = null, solveStartMoveCount = 0;
+
+const timerDisplay = document.getElementById('timerDisplay');
+const timerStateEl = document.getElementById('timerState');
+
+function formatTime(ms) {
+  if (ms < 0) ms = 0;
+  const s = Math.floor(ms/1000), frac = Math.floor((ms%1000)/10), m = Math.floor(s/60), sec = s%60;
+  if (m > 0) return `${m}:${sec.toString().padStart(2,'0')}.${frac.toString().padStart(2,'0')}`;
+  return `${sec}.${frac.toString().padStart(2,'0')}`;
+}
+
+function startInspection() {
+  if (timerState !== TIMER.IDLE) return;
+  timerState = TIMER.INSPECTION;
+  inspectionStart = Date.now();
+  timerDisplay.className = 'timer-display inspection';
+  timerStateEl.textContent = 'INSPECTION — any move starts timer';
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    const remaining = 15 - (Date.now() - inspectionStart) / 1000;
+    if (remaining <= 0) { startSolving(); return; }
+    timerDisplay.textContent = remaining.toFixed(1);
+    timerDisplay.className = 'timer-display inspection' + (remaining <= 5 ? ' urgent' : '');
+    timerStateEl.textContent = `INSPECTION — ${remaining.toFixed(1)}s — any move starts timer`;
+  }, 50);
+}
+
+function startSolving() {
+  if (timerState !== TIMER.INSPECTION) return;
+  clearInterval(timerInterval);
+  inspectionDuration = Date.now() - inspectionStart;
+  activeSolveFace = null; // will be detected lazily once cross completes
+  timerState = TIMER.SOLVING;
+  timerStart = Date.now();
+  solveStartMoveCount = totalMoveCount;
+  timerDisplay.className = 'timer-display';
+  timerDisplay.textContent = '0.00';
+  timerStateEl.textContent = 'SOLVING…';
+  moveHistory.length = 0;
+  renderMoveLog();
+  startRecording();
+  timerInterval = setInterval(() => { timerDisplay.textContent = formatTime(Date.now() - timerStart); }, 30);
+}
+
+function stopSolving() {
+  if (timerState !== TIMER.SOLVING) return;
+  clearInterval(timerInterval);
+  timerEnd = Date.now();
+  const elapsed = timerEnd - timerStart;
+  const movesUsed = totalMoveCount - solveStartMoveCount;
+  timerState = TIMER.SOLVED;
+  timerDisplay.className = 'timer-display solved';
+  timerDisplay.textContent = formatTime(elapsed);
+  timerStateEl.textContent = `✓ SOLVED  ${formatTime(elapsed)} — ${movesUsed} moves`;
+  stopRecording();
+  updateCFOPLabel();
+  recordSolve(elapsed, movesUsed, solveRecord.slice());
+  scrambleComplete = false;
+  moveHistory.length = 0;
+  renderMoveLog();
+}
+
+function resetTimer() {
+  clearInterval(timerInterval);
+  activeSolveFace = null;
+  timerState = TIMER.IDLE;
+  timerDisplay.className = 'timer-display';
+  timerDisplay.textContent = '0:00.00';
+  timerStateEl.textContent = 'idle — generate a scramble or press space';
+  stopRecording();
+  updateCFOPLabel();
+}
+
+document.getElementById('btnStartStop').onclick = () => { if (timerState===TIMER.IDLE) startInspection(); else resetTimer(); };
+document.getElementById('btnReset').onclick = resetTimer;
+document.getElementById('btnSyncCube').onclick = () => {
+  cubeState = solvedState();
+  liveCube.resetToSolved(cubeState);
+  moveHistory.length = 0; totalMoveCount = 0; lastMoveCounter = -1;
+  document.getElementById('moveBadge').textContent = 'MOVES: 0';
+  renderMoveLog();
+  document.getElementById('debugBox').textContent = 'Synced to SOLVED.';
+};
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const modalOpen = document.getElementById('solveModal').classList.contains('open');
+  if (modalOpen) {
+    if (e.code === 'Escape') {
+      document.getElementById('solveModal').classList.remove('open');
+      clearInterval(replayTimer); replayPlaying = false;
+    }
+    if (e.code === 'ArrowLeft') { e.preventDefault(); replayJumpTo(replayIdx - 1); }
+    if (e.code === 'ArrowRight') { e.preventDefault(); replayJumpTo(replayIdx + 1); }
+    return;
+  }
+  if (e.code === 'Space') { e.preventDefault(); if (timerState===TIMER.IDLE) startInspection(); else resetTimer(); }
+});
+
+/* Session Stats + Solve History */
+const solves = [];
+
+function solveAdjMs(s) {
+  if (s.penalty === 'dnf') return Infinity;
+  if (s.penalty === '+2') return s.ms + 2000;
+  return s.ms;
+}
+function solveDisplayTime(s) {
+  if (s.penalty === 'dnf') return 'DNF';
+  if (s.penalty === '+2') return formatTime(s.ms + 2000) + '+';
+  return formatTime(s.ms);
+}
+
+function recordSolve(ms, moves, record) {
+  const solve = { ms, moves, record, pb: false, penalty: null, inspDuration };
+  const valid = solves.filter(s => s.penalty !== 'dnf').map(solveAdjMs).filter(t => t < Infinity);
+  solve.pb = valid.length === 0 || ms < Math.min(...valid);
+  solves.push(solve);
+  updateStats(); updateHistory(); saveToStorage();
+  setTimeout(() => openSolveModal(solve), 400);
+}
+
+function trimmedAvg(times) {
+  if (times.length < 3) return null;
+  const sorted = [...times].sort((a,b) => a-b);
+  const trimmed = sorted.slice(1, sorted.length-1);
+  if (trimmed.some(t => t === Infinity)) return Infinity;
+  return trimmed.reduce((a,b) => a+b, 0) / trimmed.length;
+}
+
+function updateStats() {
+  const adjTimes = solves.map(solveAdjMs);
+  const lastAdj = adjTimes.length ? adjTimes[adjTimes.length-1] : null;
+  document.getElementById('statLast').textContent = lastAdj !== null ? (lastAdj === Infinity ? 'DNF' : formatTime(lastAdj)) : '–';
+  const valid = adjTimes.filter(t => t < Infinity);
+  const best = valid.length ? Math.min(...valid) : null;
+  document.getElementById('statBest').textContent = best !== null ? formatTime(best) : '–';
+  const last5 = adjTimes.slice(-5), last12 = adjTimes.slice(-12);
+  const a5 = last5.length >= 5 ? trimmedAvg(last5) : null;
+  const a12 = last12.length >= 12 ? trimmedAvg(last12) : null;
+  document.getElementById('statAo5').textContent = a5 !== null ? (a5 === Infinity ? 'DNF' : formatTime(a5)) : '–';
+  document.getElementById('statAo12').textContent = a12 !== null ? (a12 === Infinity ? 'DNF' : formatTime(a12)) : '–';
+}
+
+function setPenaltyByRef(solve, penalty) {
+  solve.penalty = solve.penalty === penalty ? null : penalty;
+  updateStats(); updateHistory(); saveToStorage();
+}
+function deleteSolveByRef(solve) {
+  const idx = solves.indexOf(solve);
+  if (idx >= 0) { solves.splice(idx, 1); updateStats(); updateHistory(); saveToStorage(); }
+}
+
+function updateHistory() {
+  const list = document.getElementById('historyList');
+  list.innerHTML = '';
+  const displayed = [...solves].reverse().slice(0, 20);
+  if (displayed.length === 0) {
+    list.innerHTML = '<li style="justify-content:center;color:var(--muted);font-size:10px;">No solves yet</li>';
+    return;
+  }
+  displayed.forEach((s) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="history-time">${solveDisplayTime(s)}</span>
+      <span class="history-moves">${s.moves}mv</span>
+      ${s.pb ? '<span class="history-pb">PB</span>' : ''}
+      <div class="history-actions">
+        <button class="btn-p2${s.penalty==='+2'?' active-penalty':''}">+2</button>
+        <button class="btn-dnf${s.penalty==='dnf'?' active-penalty':''}">DNF</button>
+        <button class="btn-del">✕</button>
+      </div>`;
+    li.onclick = () => openSolveModal(s);
+    li.querySelector('.btn-p2').onclick = e => { e.stopPropagation(); setPenaltyByRef(s, '+2'); };
+    li.querySelector('.btn-dnf').onclick = e => { e.stopPropagation(); setPenaltyByRef(s, 'dnf'); };
+    li.querySelector('.btn-del').onclick = e => { e.stopPropagation(); deleteSolveByRef(s); };
+    list.appendChild(li);
+  });
+}
