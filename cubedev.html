@@ -1105,3 +1105,205 @@ function updateHistory() {
     list.appendChild(li);
   });
 }
+
+/* Storage */
+function saveToStorage() {
+  try {
+    const data = solves.map(s => ({ ms: s.ms, moves: s.moves, pb: s.pb, penalty: s.penalty, inspDuration: s.inspDuration || 0 }));
+    localStorage.setItem('cubeast_solves', JSON.stringify(data));
+  } catch(e) {}
+}
+function loadFromStorage() {
+  try {
+    const raw = localStorage.getItem('cubeast_solves');
+    if (!raw) return;
+    for (const d of JSON.parse(raw))
+      solves.push({ ms: d.ms, moves: d.moves, pb: d.pb, penalty: d.penalty || null, inspDuration: d.inspDuration || 0, record: [] });
+    updateStats(); updateHistory();
+  } catch(e) {}
+}
+
+/* Core state */
+let cubeState = solvedState();
+let moveHistory = [], totalMoveCount = 0, lastMoveCounter = -1;
+let currentScramble = [], scrambleComplete = false;
+
+const liveCube = makeCubeScene(document.getElementById('threeCanvas'));
+liveCube.updateColors(cubeState);
+
+/* Move log */
+function renderMoveLog() {
+  const el = document.getElementById('moveLog');
+  if (!moveHistory.length) { el.innerHTML = '<span style="color:var(--muted)">No moves yet</span>'; return; }
+  el.innerHTML = moveHistory.map(m => `<span class="move-chip ${m.includes("'")?'prime':'normal'}">${m}</span>`).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+/* CFOP phase label */
+function updateCFOPLabel() {
+  const phase = getCFOPPhase(cubeState);
+  const labels = { cross:'CROSS', f2l1:'F2L 1/4', f2l2:'F2L 2/4', f2l3:'F2L 3/4', f2l4:'F2L 4/4', oll:'OLL', pll:'PLL', solved:'SOLVED' };
+  document.getElementById('cfopPhaseLabel').textContent = labels[phase] || phase.toUpperCase();
+}
+
+/* Scramble */
+const SCRAMBLE_MOVES_ALL = ['U',"U'","D","D'","F","F'","B","B'","R","R'","L","L'"];
+const OPP = {U:'D',D:'U',F:'B',B:'F',R:'L',L:'R'};
+function generateScramble(len=20) {
+  const scr = []; let last='', prev='';
+  while (scr.length < len) {
+    const cands = SCRAMBLE_MOVES_ALL.filter(m => { const f=m[0]; return f!==last && !(f===OPP[last]&&prev===f); });
+    const m = cands[Math.floor(Math.random()*cands.length)];
+    prev=last; last=m[0]; scr.push(m);
+  }
+  return scr;
+}
+function renderScramble(doneCount=0) {
+  const el = document.getElementById('scrambleBox');
+  if (!currentScramble.length) { el.innerHTML = 'Press &ldquo;Scramble&rdquo; to generate'; return; }
+  el.innerHTML = currentScramble.map((m,i) => {
+    const cls = i < doneCount ? 'scr-done' : i === doneCount ? 'scr-next' : '';
+    return `<span class="scr-move ${cls}">${m}</span>`;
+  }).join(' ');
+}
+document.getElementById('btnScramble').onclick = () => {
+  currentScramble = generateScramble(20); scrambleComplete = false;
+  renderScramble(0);
+  if (timerState === TIMER.IDLE) resetTimer();
+};
+
+/* State log helpers */
+function log(msg) {
+  const el = document.getElementById('stateLogPanel');
+  const ts = new Date().toLocaleTimeString('en-GB', {hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  el.innerHTML += `<div><span style="color:var(--muted)">${ts}</span> ${msg}</div>`;
+  el.scrollTop = el.scrollHeight;
+}
+function setStatus(text, ok=false, warn=false) {
+  const b = document.getElementById('statusBadge');
+  b.textContent = text;
+  b.className = 'status-badge' + (ok?' ok':warn?' warn':'');
+}
+document.getElementById('btnClearLog').onclick = () => { document.getElementById('stateLogPanel').innerHTML = ''; };
+
+/* BLE */
+const BLE_SVC  = '0783b03e-8535-b5a0-7140-a304d2495cb7';
+const BLE_NTF  = '0783b03e-8535-b5a0-7140-a304d2495cb8';
+const BLE_WRT  = '0783b03e-8535-b5a0-7140-a304d2495cb9';
+let bleDevice=null, bleChar=null, bleWriteChar=null, pktCount=0;
+
+function onBLEConnected() {
+  document.getElementById('dot').classList.add('on');
+  document.getElementById('btnConnect').disabled = true;
+  document.getElementById('btnDisconnect').disabled = false;
+  setStatus('ONLINE', true);
+  log('Connected — initialising keys…');
+  initKeys(document.getElementById('mac').value.trim());
+  const req = new Uint8Array(20); req[0]=0x01; req[2]=0x01;
+  if (bleWriteChar) bleWriteChar.writeValueWithoutResponse(encrypt(req).buffer).catch(()=>{});
+}
+function onBLEDisconnected() {
+  document.getElementById('dot').classList.remove('on');
+  document.getElementById('btnConnect').disabled = false;
+  document.getElementById('btnDisconnect').disabled = true;
+  setStatus('OFFLINE'); log('Disconnected.');
+  bleDevice=null; bleChar=null; bleWriteChar=null;
+}
+async function connectBLE() {
+  try {
+    setStatus('SCANNING…', false, true);
+    log('Scanning…');
+    bleDevice = await navigator.bluetooth.requestDevice({ filters:[{services:[BLE_SVC]}], optionalServices:[BLE_SVC] });
+    bleDevice.addEventListener('gattserverdisconnected', onBLEDisconnected);
+    setStatus('CONNECTING…', false, true);
+    const server  = await bleDevice.gatt.connect();
+    const service = await server.getPrimaryService(BLE_SVC);
+    bleChar = await service.getCharacteristic(BLE_NTF);
+    try { bleWriteChar = await service.getCharacteristic(BLE_WRT); } catch(_){}
+    bleChar.addEventListener('characteristicvaluechanged', onNotify);
+    await bleChar.startNotifications();
+    onBLEConnected();
+  } catch(e) {
+    setStatus('ERROR', false, true);
+    log('Error: ' + e.message);
+    document.getElementById('btnConnect').disabled = false;
+  }
+}
+document.getElementById('btnConnect').onclick = () => { document.getElementById('btnConnect').disabled=true; connectBLE(); };
+document.getElementById('btnDisconnect').onclick = () => {
+  if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect(); else onBLEDisconnected();
+};
+
+/* Packet parsing */
+function onNotify(event) {
+  const raw = new Uint8Array(event.target.value.buffer);
+  pktCount++;
+  document.getElementById('pktCount').textContent = `pkts: ${pktCount}`;
+  if (!aes) return;
+  let data;
+  try { data = decrypt(raw); } catch(_){ return; }
+  document.getElementById('debugBox').textContent =
+    'raw: ' + Array.from(raw).map(b=>b.toString(16).padStart(2,'0')).join(' ') + '\n' +
+    'dec: ' + Array.from(data).map(b=>b.toString(16).padStart(2,'0')).join(' ');
+  const type = data[0];
+  if (type === 0x01 || type === 0x02) parseMovePacket(data);
+  else if (type === 0xd7 || type === 0xd8 || type === 0x05) parseStatePacket(data);
+}
+
+function applyAndBroadcastMove(moveName) {
+  cubeState = applyMoveByName(cubeState, moveName);
+  totalMoveCount++;
+  document.getElementById('moveBadge').textContent = `MOVES: ${totalMoveCount}`;
+  moveHistory.push(moveName); if (moveHistory.length > 64) moveHistory.shift();
+  renderMoveLog(); updateCFOPLabel(); recordMove(moveName);
+  liveCube.enqueueMove(moveName, () => liveCube.updateColors(cubeState));
+  if (timerState === TIMER.INSPECTION) startSolving();
+  if (timerState === TIMER.SOLVING && isSolved(cubeState)) stopSolving();
+  // track scramble progress
+  if (currentScramble.length && timerState === TIMER.IDLE) {
+    const done = currentScramble.findIndex((m,i) => {
+      const sub = currentScramble.slice(0,i+1);
+      let st = solvedState(); for (const mv of sub) st = applyMoveByName(st, mv);
+      return isSolved(cubeState) === false && JSON.stringify(st) === JSON.stringify(cubeState);
+    });
+    renderScramble(done >= 0 ? done+1 : 0);
+  }
+}
+
+function parseMovePacket(data) {
+  const counter = data[1];
+  if (counter === lastMoveCounter) return;
+  lastMoveCounter = counter;
+  const moveName = protoMoveToName(data[2]);
+  if (!MOVE_PERMS[moveName]) { log(`Unknown move byte: 0x${data[2].toString(16)}`); return; }
+  log(`Move: <span style="color:var(--green)">${moveName}</span> (ctr=${counter})`);
+  applyAndBroadcastMove(moveName);
+}
+
+function parseStatePacket(data) {
+  const ns = new Uint8Array(54);
+  for (let i=0; i<54; i++) {
+    const bi = 3 + Math.floor(i/2);
+    ns[i] = (i%2===0) ? (data[bi]>>4)&0xf : data[bi]&0xf;
+  }
+  if (ns.every(v=>v<6)) {
+    cubeState = ns; liveCube.resetToSolved(cubeState); updateCFOPLabel();
+    log('Full state synced from device.');
+  }
+}
+
+/* Mark Solved */
+document.getElementById('btnMarkSolved').onclick = () => {
+  cubeState = solvedState(); liveCube.resetToSolved(cubeState); updateCFOPLabel();
+  if (timerState === TIMER.SOLVING) stopSolving();
+  document.getElementById('debugBox').textContent = 'Manually marked as SOLVED.';
+};
+
+/* Init */
+renderMoveLog();
+updateCFOPLabel();
+loadFromStorage();
+log('Ready. Connect your MoYu WCU_MY3.');
+</script>
+</body>
+</html>
